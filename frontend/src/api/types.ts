@@ -1,3 +1,5 @@
+import type { LanguageCode } from '../lib/config'
+
 export interface Top3Item {
   class: string
   confidence: number
@@ -18,6 +20,7 @@ export interface Prediction {
 export interface TokenResponse {
   access_token: string
   token_type: string
+  preferred_language: LanguageCode
 }
 
 export interface RegisterPayload {

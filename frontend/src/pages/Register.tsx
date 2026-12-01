@@ -95,7 +95,7 @@ export default function Register() {
               </label>
             ))}
           </div>
-          <p className="mt-2 text-xs text-ink-400">Chosen once at registration. It cannot be changed later from this app.</p>
+          <p className="mt-2 text-xs text-ink-400">You can change this anytime from the app header.</p>
         </fieldset>
         <button type="submit" disabled={busy} className="btn-primary w-full !py-3">
           {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

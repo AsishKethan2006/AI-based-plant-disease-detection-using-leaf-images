@@ -1,19 +1,29 @@
-import { API_BASE_URL } from '../lib/config'
+import { API_BASE_URL, LANGUAGES, type LanguageCode } from '../lib/config'
 import type { Prediction, RegisterPayload, TokenResponse } from './types'
 
 const TOKEN_KEY = 'leafscope.token'
 const USER_KEY = 'leafscope.username'
+const LANGUAGE_KEY = 'leafscope.language'
 
 export const session = {
   getToken: () => sessionStorage.getItem(TOKEN_KEY),
   getUsername: () => sessionStorage.getItem(USER_KEY),
-  save(token: string, username: string) {
+  getLanguage: (): LanguageCode => {
+    const saved = sessionStorage.getItem(LANGUAGE_KEY)
+    return LANGUAGES.find(({ code }) => code === saved)?.code ?? 'en'
+  },
+  save(token: string, username: string, language: LanguageCode) {
     sessionStorage.setItem(TOKEN_KEY, token)
     sessionStorage.setItem(USER_KEY, username)
+    sessionStorage.setItem(LANGUAGE_KEY, language)
+  },
+  saveLanguage(language: LanguageCode) {
+    sessionStorage.setItem(LANGUAGE_KEY, language)
   },
   clear() {
     sessionStorage.removeItem(TOKEN_KEY)
     sessionStorage.removeItem(USER_KEY)
+    sessionStorage.removeItem(LANGUAGE_KEY)
   },
 }
 
@@ -52,7 +62,7 @@ function extractMessage(body: unknown, fallback: string): string {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST'
+  method?: 'GET' | 'POST' | 'PATCH'
   body?: BodyInit
   headers?: Record<string, string>
   /** Attach bearer token and treat 401 as an expired session. */
@@ -128,6 +138,14 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ username, password }).toString(),
+    }),
+
+  updateLanguage: (language: LanguageCode) =>
+    request<{ preferred_language: LanguageCode }>('/auth/language', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preferred_language: language }),
+      authenticated: true,
     }),
 
   predict: (file: File, signal?: AbortSignal) => {

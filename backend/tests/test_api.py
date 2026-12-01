@@ -1,13 +1,14 @@
 import io
 import os
 import json
+from unittest.mock import Mock, patch
 from PIL import Image
 from fastapi import HTTPException, UploadFile
 from pydantic import ValidationError
 
 from database.db import Base, engine, SessionLocal
 from database.models import User, Prediction
-from routes.auth import RegisterRequest, ALLOWED_LANGUAGES
+from routes.auth import LanguageUpdateRequest, RegisterRequest, ALLOWED_LANGUAGES, update_language
 from routes.predict import get_disease_translation, predict, history, MAX_FILE_SIZE
 from auth.security import (
     SECRET_KEY,
@@ -110,6 +111,27 @@ def test_strict_input_validation():
     print("[OK] Strict input validation passed.")
 
 
+def test_update_language_preference():
+    user = User(username="language_user", preferred_language="en")
+    db = Mock()
+
+    response = update_language(
+        LanguageUpdateRequest(preferred_language="kn"),
+        db=db,
+        current_user=user,
+    )
+
+    assert response == {"preferred_language": "kn"}
+    assert user.preferred_language == "kn"
+    db.commit.assert_called_once()
+
+    try:
+        LanguageUpdateRequest(preferred_language="fr")
+        assert False, "Should have rejected unsupported language"
+    except ValidationError:
+        pass
+
+
 def test_constant_time_timing_attack_mitigation():
     print("Testing constant-time password verification...")
     # 1. Non-existent user (should execute dummy hash without throwing error)
@@ -168,6 +190,26 @@ def test_rate_limiter_and_lockout():
         assert "Rate limit exceeded" in exc.detail
 
     print("[OK] Rate limiting and account lockout passed.")
+
+
+def test_login_lockout_expires_after_five_minutes():
+    test_limiter = RateLimiter()
+    ip = "192.168.1.101"
+    username = "lockout_expiry_user"
+
+    with patch("auth.rate_limiter.time.time", return_value=1000):
+        for _ in range(test_limiter.MAX_LOGIN_FAILURES):
+            test_limiter.record_login_failure(ip, username)
+
+    with patch("auth.rate_limiter.time.time", return_value=1299):
+        try:
+            test_limiter.check_login_allowed(ip, username)
+            assert False, "Login should still be locked out before five minutes"
+        except HTTPException as exc:
+            assert exc.status_code == 429
+
+    with patch("auth.rate_limiter.time.time", return_value=1300):
+        test_limiter.check_login_allowed(ip, username)
 
 
 def test_translations_lookup():
@@ -291,6 +333,7 @@ if __name__ == "__main__":
     test_strict_input_validation()
     test_constant_time_timing_attack_mitigation()
     test_rate_limiter_and_lockout()
+    test_login_lockout_expires_after_five_minutes()
     test_translations_lookup()
     test_predict_and_history_endpoints()
     print("\nALL SECURITY AND FUNCTIONAL VERIFICATIONS PASSED SUCCESSFULLY!")

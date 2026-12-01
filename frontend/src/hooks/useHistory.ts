@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../api/client'
 import type { Prediction } from '../api/types'
+import { useAuth } from '../context/AuthContext'
 
 export function useHistory() {
+  const { preferredLanguage } = useAuth()
   const [items, setItems] = useState<Prediction[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -29,7 +31,7 @@ export function useHistory() {
   useEffect(() => {
     void load()
     return () => ctrl.current?.abort()
-  }, [load])
+  }, [load, preferredLanguage])
 
   return { items, loading, error, reload: load }
 }

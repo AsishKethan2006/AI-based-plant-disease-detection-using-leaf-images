@@ -6,18 +6,40 @@ import type { Prediction } from '../api/types'
 import { ResultView } from '../components/ResultView'
 import { UploadZone } from '../components/UploadZone'
 import { Alert } from '../components/ui'
+import { useAuth } from '../context/AuthContext'
 
 export default function Diagnose() {
+  const { preferredLanguage } = useAuth()
   const navigate = useNavigate()
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [languageRefreshError, setLanguageRefreshError] = useState<string | null>(null)
   const [result, setResult] = useState<Prediction | null>(null)
   const inFlight = useRef(false)
   const ctrl = useRef<AbortController | null>(null)
+  const displayedLanguage = useRef(preferredLanguage)
 
   useEffect(() => () => ctrl.current?.abort(), [])
+
+  useEffect(() => {
+    if (displayedLanguage.current === preferredLanguage) return
+    displayedLanguage.current = preferredLanguage
+    if (!result) return
+
+    const controller = new AbortController()
+    void api.history(controller.signal).then((items) => {
+      const localizedResult = items.find((item) => item.id === result.id)
+      if (!localizedResult) throw new Error('Could not reload the diagnosis in the selected language.')
+      setResult(localizedResult)
+      setLanguageRefreshError(null)
+    }).catch((e) => {
+      if (e instanceof DOMException && e.name === 'AbortError') return
+      setLanguageRefreshError(e instanceof Error ? e.message : 'Could not reload the diagnosis in the selected language.')
+    })
+    return () => controller.abort()
+  }, [preferredLanguage, result])
 
   useEffect(() => {
     if (!busy) return
@@ -53,19 +75,22 @@ export default function Diagnose() {
 
   if (result) {
     return (
-      <ResultView
-        result={result}
-        actions={
-          <>
-            <button type="button" className="btn-primary" onClick={reset}>
-              <UploadCloud className="h-4 w-4" aria-hidden="true" /> Analyze another image
-            </button>
-            <button type="button" className="btn-ghost" onClick={() => navigate('/history')}>
-              <HistoryIcon className="h-4 w-4" aria-hidden="true" /> View previous results
-            </button>
-          </>
-        }
-      />
+      <>
+        {languageRefreshError && <Alert>{languageRefreshError}</Alert>}
+        <ResultView
+          result={result}
+          actions={
+            <>
+              <button type="button" className="btn-primary" onClick={reset}>
+                <UploadCloud className="h-4 w-4" aria-hidden="true" /> Analyze another image
+              </button>
+              <button type="button" className="btn-ghost" onClick={() => navigate('/history')}>
+                <HistoryIcon className="h-4 w-4" aria-hidden="true" /> View previous results
+              </button>
+            </>
+          }
+        />
+      </>
     )
   }
 

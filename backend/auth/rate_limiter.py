@@ -18,7 +18,7 @@ class RateLimiter:
         # Configuration
         self.MAX_LOGIN_FAILURES = 5
         self.LOGIN_FAIL_WINDOW = 300  # 5 minutes
-        self.LOCKOUT_DURATION = 900   # 15 minutes
+        self.LOCKOUT_DURATION = 300   # 5 minutes
         self.MAX_PREDICTS_PER_MINUTE = 10
         self.PREDICT_WINDOW = 60      # 1 minute
 

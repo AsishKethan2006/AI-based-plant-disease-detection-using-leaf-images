@@ -4,7 +4,12 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from database.db import get_db
 from database.models import User
-from auth.security import hash_password, create_access_token, verify_password_constant_time
+from auth.security import (
+    get_current_user,
+    hash_password,
+    create_access_token,
+    verify_password_constant_time,
+)
 from auth.rate_limiter import limiter
 from pydantic import BaseModel, field_validator
 
@@ -13,6 +18,12 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 ALLOWED_LANGUAGES = {"en", "hi", "kn", "te"}
 USERNAME_REGEX = re.compile(r"^[a-zA-Z0-9_-]{3,30}$")
 EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$")
+
+
+def validate_language(value: str) -> str:
+    if value not in ALLOWED_LANGUAGES:
+        raise ValueError(f"Language must be one of: {', '.join(sorted(ALLOWED_LANGUAGES))}")
+    return value
 
 
 class RegisterRequest(BaseModel):
@@ -51,9 +62,16 @@ class RegisterRequest(BaseModel):
     @field_validator("preferred_language")
     @classmethod
     def check_language(cls, v: str) -> str:
-        if v not in ALLOWED_LANGUAGES:
-            raise ValueError(f"Language must be one of: {', '.join(sorted(ALLOWED_LANGUAGES))}")
-        return v
+        return validate_language(v)
+
+
+class LanguageUpdateRequest(BaseModel):
+    preferred_language: str
+
+    @field_validator("preferred_language")
+    @classmethod
+    def check_language(cls, v: str) -> str:
+        return validate_language(v)
 
 
 @router.post("/register")
@@ -71,6 +89,17 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.add(user)
     db.commit()
     return {"message": "User created"}
+
+
+@router.patch("/language")
+def update_language(
+    payload: LanguageUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    current_user.preferred_language = payload.preferred_language
+    db.commit()
+    return {"preferred_language": current_user.preferred_language}
 
 
 @router.post("/login")
@@ -96,5 +125,9 @@ def login(
     # Reset failed attempts upon successful login
     limiter.record_login_success(client_ip, form_data.username)
     token = create_access_token({"sub": user.username})
-    return {"access_token": token, "token_type": "bearer"}
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "preferred_language": user.preferred_language,
+    }
 

@@ -4,6 +4,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { LANGUAGES, type LanguageCode } from '../lib/config'
 import { useAuth } from '../context/AuthContext'
 import { LogoMark, Wordmark } from './Logo'
 
@@ -49,10 +50,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false)
   const [menu, setMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
-  const { username, logout } = useAuth()
+  const { username, preferredLanguage, updateLanguage, logout } = useAuth()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const meta = TITLES[pathname] ?? TITLES['/']
+  const [languageBusy, setLanguageBusy] = useState(false)
+  const [languageError, setLanguageError] = useState<string | null>(null)
 
   useEffect(() => {
     setDrawer(false)
@@ -81,6 +84,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [drawer])
 
   const initial = (username ?? '?').charAt(0).toUpperCase()
+
+  const changeLanguage = async (language: LanguageCode) => {
+    setLanguageBusy(true)
+    setLanguageError(null)
+    try {
+      await updateLanguage(language)
+    } catch (error) {
+      setLanguageError(error instanceof Error ? error.message : 'Could not update advisory language.')
+    } finally {
+      setLanguageBusy(false)
+    }
+  }
+
+  const selectLanguage = (value: string) => {
+    const language = LANGUAGES.find(({ code }) => code === value)
+    if (language) void changeLanguage(language.code)
+  }
 
   return (
     <div className="min-h-screen lg:flex">
@@ -160,6 +180,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl leading-tight">{meta.title}</h1>
             <p className="hidden truncate text-[13px] text-ink-500 sm:block">{meta.sub}</p>
+          </div>
+          <div className="relative flex flex-col">
+            <label htmlFor="preferred-language" className="sr-only">Advisory language</label>
+            <select
+              id="preferred-language"
+              value={preferredLanguage}
+              disabled={languageBusy}
+              onChange={(event) => selectLanguage(event.target.value)}
+              className="max-w-[118px] rounded-lg border border-line bg-white px-2 py-2 text-sm text-forest focus-visible:outline focus-visible:outline-2 focus-visible:outline-forest disabled:opacity-60 sm:max-w-none sm:px-3"
+            >
+              {LANGUAGES.map(({ code, label }) => (
+                <option key={code} value={code}>{label}</option>
+              ))}
+            </select>
+            {languageError && <p role="alert" className="absolute right-0 top-full z-40 mt-1 max-w-64 rounded-md bg-clay-100 px-2 py-1 text-xs text-clay-700 shadow">{languageError}</p>}
           </div>
           <button type="button" onClick={() => navigate('/diagnose')} className="btn-primary">
             <ScanSearch className="h-4 w-4" aria-hidden="true" />

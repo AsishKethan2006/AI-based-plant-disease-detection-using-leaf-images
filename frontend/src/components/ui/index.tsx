@@ -1,5 +1,5 @@
-import { AlertCircle, CheckCircle2, type LucideIcon } from 'lucide-react'
-import type { InputHTMLAttributes, ReactNode } from 'react'
+import { AlertCircle, CheckCircle2, Eye, EyeOff, type LucideIcon } from 'lucide-react'
+import { useState, type InputHTMLAttributes, type ReactNode } from 'react'
 
 export function Alert({
   tone = 'error',
@@ -59,7 +59,9 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   hint?: string
 }
 
-export function Field({ label, error, hint, id, ...rest }: FieldProps) {
+export function Field({ label, error, hint, id, type, ...rest }: FieldProps) {
+  const [show, setShow] = useState(false)
+  const isPassword = type === 'password'
   const fid = id ?? `f-${label.toLowerCase().replace(/\W+/g, '-')}`
   const describedBy = error ? `${fid}-err` : hint ? `${fid}-hint` : undefined
   return (
@@ -67,13 +69,26 @@ export function Field({ label, error, hint, id, ...rest }: FieldProps) {
       <label htmlFor={fid} className="mb-1.5 block text-[13px] font-semibold text-forest">
         {label}
       </label>
-      <input
-        id={fid}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        className={`input ${error ? 'border-clay focus:border-clay focus:ring-clay/20' : ''}`}
-        {...rest}
-      />
+      <div className="relative">
+        <input
+          id={fid}
+          type={isPassword && show ? 'text' : type}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          className={`input ${isPassword ? '!pr-11' : ''} ${error ? 'border-clay focus:border-clay focus:ring-clay/20' : ''}`}
+          {...rest}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShow((v) => !v)}
+            aria-label={show ? 'Hide password' : 'Show password'}
+            className="absolute inset-y-0 right-0 flex items-center px-3.5 text-ink-400 hover:text-forest"
+          >
+            {show ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+          </button>
+        )}
+      </div>
       {error ? (
         <p id={`${fid}-err`} className="mt-1.5 text-xs text-clay-700">
           {error}

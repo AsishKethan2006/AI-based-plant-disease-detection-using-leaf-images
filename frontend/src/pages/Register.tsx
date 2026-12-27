@@ -1,4 +1,4 @@
-import { Check, Circle, Loader2 } from 'lucide-react'
+﻿import { Check, Circle, Loader2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AuthLayout } from '../components/AuthLayout'
@@ -22,12 +22,11 @@ export default function Register() {
   const pwBytes = new TextEncoder().encode(form.password).length
   const rules = [
     { ok: form.password.length >= 8, text: 'At least 8 characters' },
-    { ok: pwBytes <= 72, text: 'No longer than 72 bytes' },
   ]
   const errs = {
     username: USERNAME_RE.test(form.username.trim()) ? null : '3–30 characters: letters, numbers, underscores or hyphens.',
     email: form.email.trim().length <= 254 && EMAIL_RE.test(form.email.trim()) ? null : 'Enter a valid email address.',
-    password: rules.every((r) => r.ok) ? null : 'Password does not meet the requirements.',
+    password: pwBytes > 72 ? 'Password is too long. Please use a shorter one.' : rules.every((r) => r.ok) ? null : 'Password does not meet the requirements.',
   }
   const valid = !errs.username && !errs.email && !errs.password
 
@@ -69,7 +68,7 @@ export default function Register() {
         <Field label="Username" value={form.username} onChange={(e) => set('username', e.target.value)} error={touched ? errs.username : null} autoComplete="username" autoFocus required />
         <Field label="Email" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} error={touched ? errs.email : null} autoComplete="email" required />
         <div>
-          <Field label="Password" type="password" value={form.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" required />
+          <Field label="Password" type="password" value={form.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" error={pwBytes > 72 || touched ? errs.password : null} required />
           <ul className="mt-2 space-y-1" aria-label="Password requirements">
             {rules.map((r) => (
               <li key={r.text} className={`flex items-center gap-2 text-xs ${r.ok ? 'text-forest' : 'text-ink-400'}`}>
@@ -95,7 +94,7 @@ export default function Register() {
               </label>
             ))}
           </div>
-          <p className="mt-2 text-xs text-ink-400">You can change this anytime from the app header.</p>
+          <p className="mt-2 text-xs text-ink-400">You can change your language at any time from the top bar.</p>
         </fieldset>
         <button type="submit" disabled={busy} className="btn-primary w-full !py-3">
           {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
